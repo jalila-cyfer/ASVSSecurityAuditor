@@ -1,0 +1,18 @@
+@model CodeScanReportDto
+@{
+    ViewData["Title"] = "Rapport de scan";
+}
+
+<div class="page-heading d-flex flex-wrap justify-content-between gap-3 align-items-center mb-4">
+    <div>
+        <p class="eyebrow mb-1">Rapport</p>
+        <h1 class="display-title mb-1">Analyse de code automatisée</h1>
+        <p class="text-muted mb-0">Détail du scan, couverture ASVS complète et remédiation assistée par IA.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="CodeScan" asp-action="Index" class="btn btn-primary"><i class="bi bi-search me-1"></i>Nouveau scan</a>
+        <a asp-controller="Report" asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-files me-1"></i>Rapports</a>
+    </div>
+</div>
+
+@await Html.PartialAsync("_CodeScanReport", Model)

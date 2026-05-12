@@ -1,0 +1,75 @@
+﻿@model DashboardViewModel
+@{
+    ViewData["Title"] = "Accueil";
+}
+
+<section class="home-hero">
+    <div class="hero-copy">
+        <p class="eyebrow">Auditeur de sécurité ASVS</p>
+        <h1 class="hero-title">
+            <span class="hero-title-line">L'audit ASVS complet,</span>
+            <span class="hero-title-line">accéléré par l'analyse</span>
+            <span class="hero-title-line">de code et l'IA.</span>
+        </h1>
+        <p class="hero-lead">Scannez un dépôt, détectez les vulnérabilités avec Gemini, obtenez une explication claire, une correction concrète et un exemple de code sécurisé. Le rapport affiche uniquement les constats retournés par l'IA.</p>
+        <div class="hero-actions">
+            <a asp-controller="CodeScan" asp-action="Index" class="btn btn-primary btn-lg"><i class="bi bi-play-circle me-1"></i>Lancer une analyse</a>
+            <a asp-controller="CodeScan" asp-action="Dashboard" class="btn btn-outline-light btn-lg"><i class="bi bi-speedometer2 me-1"></i>Voir le tableau de bord</a>
+        </div>
+    </div>
+    <div class="hero-console">
+        <div class="console-header"><span></span><span></span><span></span></div>
+        <div class="console-body">
+            <p class="console-line"><strong>analyse :</strong> dossier local ou fichiers source</p>
+            <p class="console-line"><strong>détection :</strong> injection SQL, secret codé en dur, crypto faible</p>
+            <p class="console-line"><strong>correspondance :</strong> ASVS V5, V6, V14</p>
+            <p class="console-line"><strong>résultat :</strong> explication + correction + exemple sécurisé</p>
+            <div class="console-meter"><span style="width:72%"></span></div>
+            <small>Les résultats reposent sur les constats IA, sans validation implicite par absence de finding.</small>
+        </div>
+    </div>
+</section>
+
+<section class="value-strip my-5">
+    <div class="value-item"><strong>@Model.TotalRequirements</strong><span>exigences ASVS importées</span></div>
+    <div class="value-item"><strong>V1-V14</strong><span>catégories complètes</span></div>
+    <div class="value-item"><strong>3 vues</strong><span>explication, correction, exemple</span></div>
+    <div class="value-item"><strong>100% IA</strong><span>constats Gemini uniquement</span></div>
+</section>
+
+<section class="row g-4 mb-5">
+    <div class="col-lg-4">
+        <div class="feature-card h-100">
+            <div class="icon-badge"><i class="bi bi-search"></i></div>
+            <h3>Scan et analyse de code</h3>
+            <p>Le moteur inspecte les fichiers source et de configuration pour détecter secrets, injections, XSS, crypto faible, traversée de chemin, désérialisation non sûre et erreurs de configuration.</p>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="feature-card h-100">
+            <div class="icon-badge"><i class="bi bi-robot"></i></div>
+            <h3>Explication IA exploitable</h3>
+            <p>Chaque finding est présenté en trois sections : pourquoi c'est risqué, comment le corriger, et un exemple de code sécurisé adapté au langage détecté.</p>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="feature-card h-100">
+            <div class="icon-badge"><i class="bi bi-diagram-3"></i></div>
+            <h3>ASVS sans fausse validation</h3>
+            <p>Le rapport regroupe les vulnérabilités confirmées par Gemini par catégorie ASVS. L'absence de finding n'est jamais présentée comme une exigence valide.</p>
+        </div>
+    </div>
+</section>
+
+<section class="workflow-panel mb-5">
+    <div>
+        <p class="eyebrow">Parcours</p>
+        <h2 class="fw-bold">De la source au rapport en quatre étapes</h2>
+    </div>
+    <div class="workflow-steps">
+        <div><span>01</span><strong>Envoyer</strong><p>Dossier local ou fichiers source.</p></div>
+        <div><span>02</span><strong>Analyser</strong><p>Gemini inspecte les fichiers envoyés.</p></div>
+        <div><span>03</span><strong>Mapper ASVS</strong><p>Catégories V1-V14 liées aux constats IA.</p></div>
+        <div><span>04</span><strong>Corriger</strong><p>Explication, remédiation et exemple sécurisé.</p></div>
+    </div>
+</section>

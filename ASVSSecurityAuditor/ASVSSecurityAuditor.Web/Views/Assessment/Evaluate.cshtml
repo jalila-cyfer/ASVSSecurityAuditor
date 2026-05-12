@@ -1,0 +1,148 @@
+@model AssessmentEvaluateViewModel
+@{
+    ViewData["Title"] = $"Évaluer - {Model.AssessmentName}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-clipboard-check me-2"></i>@Model.AssessmentName</h2>
+        <p class="text-muted mb-0">@Model.Description</p>
+    </div>
+    <div class="text-end">
+        <form asp-action="Complete" asp-route-id="@Model.AssessmentId" method="post" class="d-inline">
+            <button type="submit" class="btn btn-success"><i class="bi bi-check-circle me-1"></i>Terminer l'audit</button>
+        </form>
+        <a asp-action="Index" class="btn btn-outline-secondary ms-2"><i class="bi bi-arrow-left me-1"></i>Retour</a>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold">Progression</span>
+            <span class="text-muted">@Model.EvaluatedCount / @Model.TotalRequirements (@Model.ProgressPercentage%)</span>
+        </div>
+        <div class="progress" style="height:12px">
+            <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width:@Model.ProgressPercentage%"></div>
+        </div>
+    </div>
+</div>
+
+@foreach (var chapter in Model.Chapters)
+{
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0"><i class="bi bi-bookmark me-2"></i>@chapter.ChapterName</h5>
+        </div>
+        <div class="card-body p-0">
+            @foreach (var section in chapter.Sections)
+            {
+                <div class="border-bottom">
+                    <div class="bg-light px-3 py-2 fw-bold small"><i class="bi bi-folder2 me-1"></i>@(@section.SectionName)</div>
+                    @foreach (var req in section.Requirements)
+                    {
+                        <div class="border-bottom px-3 py-2" id="req-@req.RequirementId">
+                            <div class="row align-items-start">
+                                <div class="col-md-7">
+                                    <div class="d-flex align-items-start">
+                                        <code class="me-2 text-nowrap">@req.ItemCode</code>
+                                        <small>@req.Description</small>
+                                    </div>
+                                    <div class="mt-1">
+                                        @if (req.Cwe.HasValue)
+                                        {
+                                            <a href="https://cwe.mitre.org/data/definitions/@(req.Cwe).html" target="_blank" class="badge bg-info text-dark text-decoration-none me-1">CWE-@(req.Cwe)</a>
+                                        }
+                                        <span class="badge bg-@(req.Level == 1 ? "success" : req.Level == 2 ? "warning text-dark" : "danger") me-1">L@req.Level</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" onclick="explainRequirement(@req.RequirementId, '@req.ItemCode')" title="Explication IA">
+                                            <i class="bi bi-robot"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-5">
+                                    <div class="btn-group btn-group-sm w-100" role="group">
+                                        <button type="button" class="btn btn-outline-@(req.Status == AssessmentStatus.Valid ? "success active" : "success")" onclick="setStatus(@Model.AssessmentId, @req.RequirementId, 1, this)">Valide</button>
+                                        <button type="button" class="btn btn-outline-@(req.Status == AssessmentStatus.NotValid ? "danger active" : "danger")" onclick="setStatus(@Model.AssessmentId, @req.RequirementId, 2, this)">Non valide</button>
+                                        <button type="button" class="btn btn-outline-@(req.Status == AssessmentStatus.NotApplicable ? "secondary active" : "secondary")" onclick="setStatus(@Model.AssessmentId, @req.RequirementId, 3, this)">N/A</button>
+                                        <button type="button" class="btn btn-outline-@(req.Status == AssessmentStatus.Pending ? "warning active" : "warning")" onclick="setStatus(@Model.AssessmentId, @req.RequirementId, 0, this)">En attente</button>
+                                    </div>
+                                    <input type="text" class="form-control form-control-sm mt-1" placeholder="Notes..." value="@req.Notes"
+                                           onchange="setNotes(@Model.AssessmentId, @req.RequirementId, this.value)" />
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<div class="modal fade" id="explainModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="bi bi-robot me-2"></i>Explication IA - <span id="explainTitle"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="explainContent" class="placeholder-glow">
+                    <span class="placeholder col-7"></span><span class="placeholder col-4"></span><span class="placeholder col-4"></span><span class="placeholder col-6"></span><span class="placeholder col-8"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    async function setStatus(assessmentId, requirementId, status, btn) {
+        const group = btn.closest('.btn-group');
+        group.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        try {
+            await fetch('/Assessment/UpdateResult', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ assessmentId, requirementId, status, notes: null })
+            });
+        } catch (e) { console.error(e); }
+    }
+
+    async function setNotes(assessmentId, requirementId, notes) {
+        const row = document.getElementById('req-' + requirementId);
+        const activeBtn = row.querySelector('.btn-group .active');
+        const status = activeBtn ? [0,1,2,3][Array.from(activeBtn.parentElement.children).indexOf(activeBtn)] : 0;
+        try {
+            await fetch('/Assessment/UpdateResult', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ assessmentId, requirementId, status, notes })
+            });
+        } catch (e) { console.error(e); }
+    }
+
+    async function explainRequirement(reqId, itemCode) {
+        var btn = document.querySelector('#req-' + reqId + ' [title="Explication IA"]');
+        var originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        document.getElementById('explainTitle').textContent = itemCode;
+        document.getElementById('explainContent').innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" style="width:2.5rem;height:2.5rem"></div><p class="text-muted mt-3"><i class="bi bi-robot me-1"></i>Gemini analyse cette exigence...</p></div>';
+        new bootstrap.Modal(document.getElementById('explainModal')).show();
+        try {
+            const resp = await fetch('/AI/ExplainRequirement/' + reqId);
+            const data = await resp.json();
+            const formatted = data.explanation.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+            document.getElementById('explainContent').innerHTML = '<div class="alert alert-info"><i class="bi bi-robot me-2"></i>' + formatted + '</div>';
+        } catch (e) {
+            document.getElementById('explainContent').innerHTML = '<div class="alert alert-warning">Impossible de récupérer l\'explication IA.</div>';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
+    }
+</script>
+}

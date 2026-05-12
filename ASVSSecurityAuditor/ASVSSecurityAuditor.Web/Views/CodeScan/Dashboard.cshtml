@@ -1,0 +1,88 @@
+@model CodeScanReportDto?
+@{
+    ViewData["Title"] = "Tableau de bord";
+}
+
+<div class="page-heading d-flex flex-wrap justify-content-between gap-3 align-items-center mb-4">
+    <div>
+        <p class="eyebrow mb-1">Tableau de bord</p>
+        <h1 class="display-title mb-1">Pilotage ASVS par IA</h1>
+        <p class="text-muted mb-0">Vue compacte de la dernière analyse : score, constats IA, catégories et risques prioritaires.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-primary"><i class="bi bi-play-circle me-1"></i>Lancer un scan</a>
+</div>
+
+@if (Model == null)
+{
+    <div class="empty-panel">
+        <i class="bi bi-activity"></i>
+        <h4>Aucun scan disponible</h4>
+        <p>Lancez une analyse de code pour alimenter le tableau de bord ASVS.</p>
+        <a asp-action="Index" class="btn btn-primary">Démarrer maintenant</a>
+    </div>
+}
+else
+{
+    var categories = Model.CategoryScores.Where(c => c.TotalCount > 0).ToList();
+    <div class="row g-4 mb-4">
+        <div class="col-lg-3 col-md-6"><div class="metric-tile"><span class="metric-label">Score sécurité</span><strong>@Model.SecurityScore%</strong><small>@Model.RiskLevel</small></div></div>
+        <div class="col-lg-3 col-md-6"><div class="metric-tile"><span class="metric-label">Constats IA</span><strong>@Model.Findings.Count</strong><small>retournés par Gemini</small></div></div>
+        <div class="col-lg-3 col-md-6"><div class="metric-tile"><span class="metric-label">Fichiers analysés</span><strong>@Model.FilesScanned</strong><small>@Model.LinesScanned lignes</small></div></div>
+        <div class="col-lg-3 col-md-6"><div class="metric-tile"><span class="metric-label">Catégories ASVS</span><strong>@categories.Count</strong><small>impactées</small></div></div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 p-4 pb-0"><h5 class="fw-bold mb-0">Constats IA par catégorie</h5></div>
+                <div class="card-body p-4">
+                    <div class="chart-box small"><canvas id="categoryComplianceChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 p-4 pb-0"><h5 class="fw-bold mb-0">Répartition des sévérités</h5></div>
+                <div class="card-body p-4">
+                    <div class="chart-box donut"><canvas id="statusChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 p-4 pb-0"><h5 class="fw-bold mb-0">Catégories à prioriser</h5></div>
+        <div class="card-body p-4">
+            <div class="asvs-grid condensed">
+                @foreach (var category in categories.OrderByDescending(c => c.NotValidCount).ThenBy(c => c.Code))
+                {
+                    <div class="asvs-score-card">
+                        <div class="d-flex justify-content-between mb-2"><span class="badge text-bg-dark">@category.Code</span><strong>@category.FindingCount</strong></div>
+                        <h6 class="fw-bold">@category.CategoryName</h6>
+                        <div class="progress progress-thin"><div class="progress-bar bg-danger" style="width:100%"></div></div>
+                        <div class="score-split mt-3"><span class="text-danger">@category.NotValidCount non valide(s)</span><span class="text-muted">@category.FindingCount constat(s) Gemini</span></div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <a asp-action="Details" asp-route-id="@Model.ReportId" class="btn btn-outline-primary"><i class="bi bi-file-earmark-text me-1"></i>Voir le rapport complet</a>
+
+    @section Scripts {
+    <script>
+        var categoryLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(categories.Select(c => c.Code)));
+        var findingData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(categories.Select(c => c.FindingCount)));
+        new Chart(document.getElementById('categoryComplianceChart'), {
+            type: 'bar',
+            data: { labels: categoryLabels, datasets: [{ label: 'Constats IA', data: findingData, backgroundColor: '#dc2626', borderRadius: 8 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+        new Chart(document.getElementById('statusChart'), {
+            type: 'doughnut',
+            data: { labels: ['Critique', 'Élevé', 'Moyen', 'Faible'], datasets: [{ data: [@Model.CriticalCount, @Model.HighCount, @Model.MediumCount, @Model.LowCount], backgroundColor: ['#7f1d1d', '#dc2626', '#f97316', '#64748b'], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom' } } }
+        });
+    </script>
+    }
+}

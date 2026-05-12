@@ -1,0 +1,78 @@
+@{
+    ViewData["Title"] = "Administration";
+}
+
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="fw-bold"><i class="bi bi-gear me-2"></i>Panneau d'administration</h2>
+        <p class="text-muted">Importer les données ASVS et gérer les exigences</p>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm text-center">
+            <div class="card-body">
+                <i class="bi bi-list-check text-primary" style="font-size:2rem"></i>
+                <h3 class="mt-2">@ViewBag.RequirementCount</h3>
+                <p class="text-muted">Exigences chargées</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm text-center">
+            <div class="card-body">
+                <i class="bi bi-book text-success" style="font-size:2rem"></i>
+                <h3 class="mt-2">@ViewBag.ChapterCount</h3>
+                <p class="text-muted">Chapitres</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm text-center">
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a asp-action="Requirements" class="btn btn-outline-primary btn-lg"><i class="bi bi-pencil-square me-2"></i>Gérer les exigences</a>
+                    <a asp-action="Users" class="btn btn-outline-secondary btn-lg"><i class="bi bi-people me-2"></i>Gérer les utilisateurs</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-upload me-2"></i>Importer les données ASVS</h5>
+            </div>
+            <div class="card-body">
+                <form asp-action="Import" method="post" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Sélectionner un fichier CSV ASVS</label>
+                        <input type="file" name="file" accept=".csv,.xlsx" class="form-control" required />
+                        <div class="form-text">Importez le CSV officiel OWASP ASVS. Le format XLSX reste accepté pour la checklist ASVS 4.0 fournie.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-upload me-1"></i>Importer
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-trash3 me-2"></i>Gestion des données</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Supprimer toutes les données ASVS importées et les audits. Cette action est irréversible.</p>
+                <form asp-action="ClearData" method="post" onsubmit="return confirm('Voulez-vous vraiment supprimer toutes les données ?');">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash3 me-1"></i>Tout supprimer
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

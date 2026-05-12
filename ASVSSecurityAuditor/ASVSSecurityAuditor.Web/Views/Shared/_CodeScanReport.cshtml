@@ -1,0 +1,227 @@
+@model CodeScanReportDto
+@{
+    var scoreColor = Model.SecurityScore >= 80 ? "success" : Model.SecurityScore >= 60 ? "warning" : "danger";
+    var categories = Model.CategoryScores.Where(c => c.TotalCount > 0).ToList();
+    var findingGroups = CodeScanFindingGrouper.GroupByAsvsCategory(Model);
+}
+
+<section class="scan-report-stack">
+    <div class="report-hero card border-0 shadow-sm overflow-hidden mb-4">
+        <div class="card-body p-4">
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-4">
+                    <p class="eyebrow mb-2">Analyse Gemini</p>
+                    <h3 class="fw-bold mb-2">Rapport de constats IA</h3>
+                    <p class="text-muted mb-0">@Model.TargetName</p>
+                    <small class="text-muted">Scan lancé le @Model.ScannedAt.ToLocalTime().ToString("g")</small>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <div class="metric-tile compact">
+                        <span class="metric-label">Score sécurité</span>
+                        <strong class="text-@scoreColor">@Model.SecurityScore%</strong>
+                        <small>@Model.RiskLevel</small>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <div class="metric-tile compact">
+                        <span class="metric-label">Constats IA</span>
+                        <strong>@Model.Findings.Count</strong>
+                        <small>issus de Gemini</small>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <div class="metric-tile compact">
+                        <span class="metric-label">Fichiers analysés</span>
+                        <strong>@Model.FilesScanned</strong>
+                        <small>@Model.LinesScanned lignes</small>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <div class="metric-tile compact">
+                        <span class="metric-label">Catégories ASVS</span>
+                        <strong>@categories.Count</strong>
+                        <small>impactées</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="severity-card critical"><span>Critique</span><strong>@Model.CriticalCount</strong></div></div>
+        <div class="col-md-3"><div class="severity-card high"><span>Élevé</span><strong>@Model.HighCount</strong></div></div>
+        <div class="col-md-3"><div class="severity-card medium"><span>Moyen</span><strong>@Model.MediumCount</strong></div></div>
+        <div class="col-md-3"><div class="severity-card low"><span>Faible</span><strong>@Model.LowCount</strong></div></div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 p-4 pb-0">
+            <div class="d-flex flex-wrap justify-content-between gap-3 align-items-end">
+                <div>
+                    <p class="eyebrow mb-1">Constats IA</p>
+                    <h4 class="fw-bold mb-1">Analyse Gemini par catégorie ASVS</h4>
+                    <p class="text-muted mb-0">Les catégories ci-dessous reflètent uniquement les vulnérabilités retournées par Gemini.</p>
+                </div>
+                <span class="badge text-bg-dark rounded-pill">@categories.Count catégorie(s) impactée(s)</span>
+            </div>
+        </div>
+        <div class="card-body p-4">
+            @if (categories.Any())
+            {
+                <div class="asvs-grid">
+                    @foreach (var category in categories)
+                    {
+                        var color = category.NotValidCount > 0 ? "danger" : "secondary";
+                        <div class="asvs-score-card">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge text-bg-dark">@category.Code</span>
+                                <span class="small text-muted">@category.FindingCount constat(s) IA</span>
+                            </div>
+                            <h6 class="fw-bold mb-2">@category.CategoryName</h6>
+                            <div class="progress progress-thin mb-2">
+                                <div class="progress-bar bg-@color" style="width:100%"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>@category.NotValidCount vulnérabilité(s)</span>
+                                <span>@category.TotalCount contrôle(s) touché(s)</span>
+                            </div>
+                            <div class="score-split mt-3">
+                                <span class="text-danger">@category.NotValidCount non valide(s)</span>
+                                <span class="text-muted">@category.FindingCount constat(s) Gemini</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="empty-panel">
+                    <i class="bi bi-database-exclamation"></i>
+                    <h5>Aucun constat IA catégorisé</h5>
+                    <p>Gemini n'a pas retourné de vulnérabilité associée à une catégorie ASVS.</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (Model.Findings.Any())
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 p-4 pb-0">
+                <p class="eyebrow mb-1">Remédiation</p>
+                <h4 class="fw-bold mb-1">Vulnérabilités détectées</h4>
+                <p class="text-muted mb-0">Chaque finding contient une explication IA, les étapes de correction et un exemple sécurisé.</p>
+            </div>
+            <div class="card-body p-4">
+                @for (var groupIndex = 0; groupIndex < findingGroups.Count; groupIndex++)
+                {
+                    var group = findingGroups[groupIndex];
+                    var groupAccordionId = $"findingsAccordion-{groupIndex}";
+                    var categoryCollapseId = $"category-findings-{groupIndex}";
+                    var categoryIsOpen = groupIndex == 0;
+                    var categoryAccent = group.CriticalCount > 0 ? "danger" : group.HighCount > 0 ? "warning" : group.MediumCount > 0 ? "info" : "secondary";
+
+                    <div class="finding-category-group mb-4">
+                        <button class="finding-category-toggle @(categoryIsOpen ? "" : "collapsed")" type="button" data-bs-toggle="collapse" data-bs-target="#@categoryCollapseId" aria-expanded="@(categoryIsOpen ? "true" : "false")" aria-controls="@categoryCollapseId">
+                            <div>
+                                <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                                    <span class="badge text-bg-dark">@group.CategoryCode</span>
+                                    <span class="badge text-bg-@categoryAccent">@group.Findings.Count vulnérabilité(s)</span>
+                                </div>
+                                <h5 class="fw-bold mb-1">@group.CategoryName</h5>
+                                <p class="text-muted mb-0">
+                                     @group.Findings.Count constat(s) IA,
+                                     @group.NotValidCount contrôle(s) non valide(s)
+                                 </p>
+                             </div>
+                             <div class="category-meter">
+                                <strong>@group.Findings.Count</strong>
+                                <span>constats IA</span>
+                            </div>
+                            <i class="bi bi-chevron-down category-chevron"></i>
+                        </button>
+                        <div id="@categoryCollapseId" class="collapse @(categoryIsOpen ? "show" : "")">
+                            <div class="category-severity-row">
+                                <span class="text-danger">Critique @group.CriticalCount</span>
+                                <span class="text-warning">Élevé @group.HighCount</span>
+                                <span class="text-info">Moyen @group.MediumCount</span>
+                                <span class="text-secondary">Faible @group.LowCount</span>
+                            </div>
+                            <div class="accordion finding-accordion" id="@groupAccordionId">
+                    @for (var i = 0; i < group.Findings.Count; i++)
+                    {
+                        var finding = group.Findings[i];
+                        var severityClass = finding.Severity switch
+                        {
+                            "Critical" => "danger",
+                            "High" => "warning",
+                            "Medium" => "info",
+                            _ => "secondary"
+                        };
+                        var collapseId = $"finding-{groupIndex}-{i}";
+                        var explainId = $"explain-{groupIndex}-{i}";
+                        var fixId = $"fix-{groupIndex}-{i}";
+                        var exampleId = $"example-{groupIndex}-{i}";
+
+                        <div class="accordion-item border-0 mb-3">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed finding-header" type="button" data-bs-toggle="collapse" data-bs-target="#@collapseId">
+                                    <span class="badge bg-@severityClass me-2">@finding.Severity</span>
+                                    <span class="fw-bold me-2">@finding.Title</span>
+                                    <span class="text-muted small text-truncate">@finding.FilePath:@finding.LineNumber</span>
+                                </button>
+                            </h2>
+                            <div id="@collapseId" class="accordion-collapse collapse" data-bs-parent="#@groupAccordionId">
+                                <div class="accordion-body p-4">
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        <span class="badge text-bg-primary">@finding.RuleId</span>
+                                        <span class="badge text-bg-dark">@finding.Cwe</span>
+                                        <span class="badge text-bg-secondary">@finding.CategoryCode @finding.CategoryName</span>
+                                        <span class="badge text-bg-success">ASVS @finding.AsvsRequirement</span>
+                                    </div>
+                                    @if (finding.EvidenceLines.Any())
+                                    {
+                                        <div class="code-evidence-block mb-3" role="region" aria-label="Extrait de code vulnérable">
+                                            @foreach (var line in finding.EvidenceLines)
+                                            {
+                                                <div class="code-evidence-line @(line.IsProblemLine ? "is-problem" : "")">
+                                                    <span class="code-line-number">@line.LineNumber</span>
+                                                    <code class="code-line-content">@line.Content</code>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <pre class="code-evidence mb-3"><code>@finding.Evidence</code></pre>
+                                    }
+                                    <ul class="nav nav-pills finding-tabs mb-3" role="tablist">
+                                        <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#@explainId" type="button">Explication IA</button></li>
+                                        <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#@fixId" type="button">Comment corriger</button></li>
+                                        <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#@exampleId" type="button">Exemple de code</button></li>
+                                    </ul>
+                                    <div class="tab-content finding-tab-content">
+                                        <div class="tab-pane fade show active" id="@explainId"><p class="mb-0">@finding.Description</p></div>
+                                        <div class="tab-pane fade" id="@fixId"><p class="mb-0">@finding.Remediation</p></div>
+                                        <div class="tab-pane fade" id="@exampleId"><pre class="secure-example mb-0"><code>@finding.SecureCodeExample</code></pre></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="empty-panel success mb-0">
+            <i class="bi bi-shield-check"></i>
+            <h4>Aucune vulnérabilité détectée</h4>
+            <p>Gemini n'a retourné aucun constat de vulnérabilité pour les fichiers analysés.</p>
+        </div>
+    }
+</section>

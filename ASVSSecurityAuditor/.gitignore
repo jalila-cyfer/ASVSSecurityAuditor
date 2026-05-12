@@ -1,0 +1,21 @@
+bin/
+obj/
+.vs/
+.idea/
+
+# Local databases and runtime state
+*.db
+*.db-shm
+*.db-wal
+ASVSSecurityAuditor.Web/App_Data/
+
+# User secrets and environment files
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+
+# Build/test output
+TestResults/
+coverage/

@@ -1,0 +1,62 @@
+@model IReadOnlyList<ASVSSecurityAuditor.Core.ViewModels.AdminUserRoleViewModel>
+@{
+    ViewData["Title"] = "Gestion des utilisateurs";
+}
+
+<div class="d-flex flex-wrap justify-content-between gap-3 align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold"><i class="bi bi-people me-2"></i>Gestion des utilisateurs</h2>
+        <p class="text-muted mb-0">Nommer ou retirer des administrateurs.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Retour administration</a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>E-mail</th>
+                    <th>Rôle</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var user in Model)
+            {
+                <tr>
+                    <td>@user.Email</td>
+                    <td>
+                        @if (user.IsAdmin)
+                        {
+                            <span class="badge text-bg-primary">Administrateur</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">Utilisateur</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        @if (user.IsAdmin)
+                        {
+                            <form asp-action="SetAdminRole" method="post" class="d-inline">
+                                <input type="hidden" name="userId" value="@user.UserId" />
+                                <input type="hidden" name="isAdmin" value="false" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger" disabled="@user.IsCurrentUser">Retirer le rôle administrateur</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-action="SetAdminRole" method="post" class="d-inline">
+                                <input type="hidden" name="userId" value="@user.UserId" />
+                                <input type="hidden" name="isAdmin" value="true" />
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Nommer administrateur</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

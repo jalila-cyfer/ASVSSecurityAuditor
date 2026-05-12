@@ -1,0 +1,245 @@
+@model CodeScanViewModel
+@{
+    ViewData["Title"] = "Analyse de code";
+}
+
+<section class="scan-launch mb-5">
+    <div class="row g-4 align-items-stretch">
+        <div class="col-lg-5">
+            <div class="launch-panel h-100">
+                <p class="eyebrow">Analyse automatisée</p>
+                <h1 class="display-title">Scanner le code, mapper ASVS, corriger plus vite.</h1>
+                <p class="lead text-muted">L'application remplace l'audit manuel par une analyse assistée : vulnérabilités réelles, explication IA, correction guidée et exemple de code sécurisé.</p>
+                <div class="launch-points">
+                    <span><i class="bi bi-cpu"></i> Analyse code/configuration/secrets</span>
+                    <span><i class="bi bi-diagram-3"></i> Couverture ASVS V1-V14</span>
+                    <span><i class="bi bi-tools"></i> Remédiation exploitable</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div id="scanForms" class="row g-3 h-100">
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm h-100 action-card">
+                        <div class="card-body p-4">
+                            <div class="icon-badge"><i class="bi bi-folder2-open"></i></div>
+                            <h4 class="fw-bold mt-3">Dossier de dépôt</h4>
+                            <p class="text-muted">Choisissez un dossier local. Le navigateur le prépare avant l'envoi : aucun chemin du poste client n'est saisi ni lu côté serveur.</p>
+                            <form asp-action="ScanUpload" method="post" enctype="multipart/form-data" class="scan-form repository-folder-form" data-folder-upload-form>
+                                <label for="repositoryFolder" class="form-label fw-semibold">Dossier à analyser</label>
+                                <input id="repositoryFolder" type="file" class="form-control form-control-lg" multiple webkitdirectory directory data-folder-input />
+                                <input id="repositoryArchive" type="file" name="files" class="d-none" data-folder-archive />
+                                <small class="text-muted d-block mt-2" data-folder-status>Les dossiers générés et gros fichiers sont ignorés avant compression.</small>
+                                <button type="submit" class="btn btn-primary w-100 mt-3 scan-btn"><i class="bi bi-folder-symlink me-1"></i>Préparer et analyser</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm h-100 action-card accent">
+                        <div class="card-body p-4">
+                            <div class="icon-badge"><i class="bi bi-files"></i></div>
+                            <h4 class="fw-bold mt-3">Fichiers source</h4>
+                            <p class="text-muted">Gardez l'ancien mode : sélectionnez un ou plusieurs fichiers source à analyser directement.</p>
+                            <form asp-action="ScanUpload" method="post" enctype="multipart/form-data" class="scan-form">
+                                <label class="form-label fw-semibold">Fichiers à analyser</label>
+                                <input type="file" name="files" class="form-control form-control-lg" multiple data-files-upload-input required />
+                                <button type="submit" class="btn btn-outline-primary w-100 mt-3 scan-btn"><i class="bi bi-upload me-1"></i>Analyser</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="scanLoading" class="d-none">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body text-center p-5">
+                        <div class="scan-orb mx-auto mb-4"><i class="bi bi-robot"></i></div>
+                        <h3 class="fw-bold mb-2">Analyse IA en cours</h3>
+                        <p class="text-muted mb-4">Lecture des sources, détection des vulnérabilités, mapping ASVS et préparation du rapport.</p>
+                        <div class="progress mx-auto" style="max-width:420px;height:10px">
+                            <div id="scanProgress" class="progress-bar progress-bar-striped progress-bar-animated" style="width:0%"></div>
+                        </div>
+                        <small id="scanStatus" class="text-muted mt-3 d-block">Initialisation du scan...</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (Model.Report != null)
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <p class="eyebrow mb-1">Résultat</p>
+            <h2 class="fw-bold mb-0">Rapport généré</h2>
+        </div>
+        <a asp-action="Details" asp-route-id="@Model.Report.ReportId" class="btn btn-outline-primary"><i class="bi bi-arrows-fullscreen me-1"></i>Ouvrir le rapport complet</a>
+    </div>
+    @await Html.PartialAsync("_CodeScanReport", Model.Report)
+}
+
+@section Scripts {
+<script>
+    (function () {
+        var statusMessages = [
+            'Initialisation du scan...',
+            'Lecture des fichiers source...',
+            'Analyse des secrets et configurations...',
+            'Détection injection, XSS et crypto...',
+            'Correspondance avec ASVS V1-V14...',
+            'Génération des corrections IA...',
+            'Calcul des pourcentages...',
+            'Finalisation du rapport...'
+        ];
+
+        var progress = 0;
+        var folderForm = document.querySelector('[data-folder-upload-form]');
+        var ignoredDirectories = ['.git', 'bin', 'obj', 'node_modules', 'packages', '.vs', '.idea', 'dist', 'build'];
+        var allowedExtensions = ['.cs', '.cshtml', '.js', '.ts', '.tsx', '.jsx', '.py', '.java', '.php', '.rb', '.go', '.sql', '.json', '.yml', '.yaml', '.config', '.xml', '.env', '.ps1', '.sh'];
+        var maxFolderFiles = 500;
+        var maxFolderFileBytes = 1000000;
+        var maxFolderTotalBytes = 25000000;
+
+        function startLoading() {
+            document.getElementById('scanForms').classList.add('d-none');
+            document.getElementById('scanLoading').classList.remove('d-none');
+            progress = 0;
+
+            setInterval(function () {
+                if (progress < 92) {
+                    progress += Math.random() * 4;
+                    if (progress > 92) progress = 92;
+                    document.getElementById('scanProgress').style.width = progress + '%';
+                }
+            }, 500);
+
+            var statusIdx = 0;
+            document.getElementById('scanStatus').textContent = statusMessages[0];
+            setInterval(function () {
+                statusIdx = (statusIdx + 1) % statusMessages.length;
+                document.getElementById('scanStatus').textContent = statusMessages[statusIdx];
+            }, 2600);
+        }
+
+        function isIgnoredRepositoryPath(path) {
+            var segments = path.split(/[\\/]+/);
+            return segments.some(function (segment) {
+                return ignoredDirectories.indexOf(segment.toLowerCase()) >= 0;
+            });
+        }
+
+        function isSupportedSourcePath(path) {
+            var lowerPath = path.toLowerCase();
+            return allowedExtensions.some(function (extension) {
+                return lowerPath.endsWith(extension);
+            });
+        }
+
+        function setFolderStatus(message, isError) {
+            var status = document.querySelector('[data-folder-status]');
+            if (!status) return;
+            status.textContent = message;
+            status.classList.toggle('text-danger', Boolean(isError));
+            status.classList.toggle('text-muted', !isError);
+        }
+
+        if (folderForm) {
+            folderForm.addEventListener('submit', function (event) {
+                if (folderForm.dataset.archiveReady === 'true') {
+                    return;
+                }
+
+                event.preventDefault();
+
+                var folderInput = folderForm.querySelector('[data-folder-input]');
+                var archiveInput = folderForm.querySelector('[data-folder-archive]');
+                var btn = folderForm.querySelector('.scan-btn');
+
+                if (!folderInput.files.length) {
+                    setFolderStatus('Veuillez choisir un dossier de dépôt à analyser.', true);
+                    return;
+                }
+
+                if (!window.JSZip) {
+                    setFolderStatus('La librairie de compression JSZip n\'est pas disponible.', true);
+                    return;
+                }
+
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Préparation...';
+                setFolderStatus('Préparation du dossier côté navigateur...', false);
+
+                (async function () {
+                    var zip = new JSZip();
+                    var files = Array.prototype.slice.call(folderInput.files);
+                    var addedFiles = 0;
+                    var totalBytes = 0;
+
+                    for (var i = 0; i < files.length; i++) {
+                        var file = files[i];
+                        var relativePath = file.webkitRelativePath || file.name;
+
+                        if (isIgnoredRepositoryPath(relativePath) || !isSupportedSourcePath(relativePath) || file.size > maxFolderFileBytes) {
+                            continue;
+                        }
+
+                        addedFiles++;
+                        totalBytes += file.size;
+
+                        if (addedFiles > maxFolderFiles) {
+                            throw new Error('Le dossier dépasse la limite de ' + maxFolderFiles + ' fichiers source. Réduisez la sélection.');
+                        }
+
+                        if (totalBytes > maxFolderTotalBytes) {
+                            throw new Error('Le dossier dépasse la limite de taille autorisée après filtrage. Réduisez la sélection.');
+                        }
+
+                        zip.file(relativePath, file);
+                    }
+
+                    if (addedFiles === 0) {
+                        throw new Error('Aucun fichier source pris en charge n\'a été trouvé dans ce dossier.');
+                    }
+
+                    var blob = await zip.generateAsync({
+                        type: 'blob',
+                        compression: 'DEFLATE',
+                        compressionOptions: { level: 6 }
+                    }, function (metadata) {
+                        setFolderStatus('Compression du dépôt... ' + Math.round(metadata.percent) + '%', false);
+                    });
+
+                    var archiveFile = new File([blob], 'folder-upload.zip', { type: 'application/zip' });
+                    var transfer = new DataTransfer();
+                    transfer.items.add(archiveFile);
+                    archiveInput.files = transfer.files;
+                    folderInput.disabled = true;
+                    folderForm.dataset.archiveReady = 'true';
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Analyse...';
+                    setTimeout(startLoading, 200);
+                    folderForm.submit();
+                })().catch(function (error) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-folder-symlink me-1"></i>Préparer et analyser';
+                    setFolderStatus(error.message || 'Impossible de préparer le ZIP du dossier.', true);
+                });
+            });
+        }
+
+        document.querySelectorAll('.scan-form').forEach(function (form) {
+            if (form === folderForm) {
+                return;
+            }
+
+            form.addEventListener('submit', function () {
+                var btn = form.querySelector('.scan-btn');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Analyse...';
+                setTimeout(startLoading, 200);
+            });
+        });
+    })();
+</script>
+}

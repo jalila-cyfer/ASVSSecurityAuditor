@@ -1,0 +1,39 @@
+@model ASVSSecurityAuditor.Core.Entities.ASVSRequirement
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+<div class="col-md-4">
+    <label asp-for="ItemCode" class="form-label fw-semibold">Code de l'exigence</label>
+    <input asp-for="ItemCode" class="form-control" placeholder="1.1.1" />
+    <span asp-validation-for="ItemCode" class="text-danger small"></span>
+</div>
+
+<div class="col-md-4">
+    <label asp-for="SectionId" class="form-label fw-semibold">Section</label>
+    <select asp-for="SectionId" asp-items="ViewBag.Sections" class="form-select">
+        <option value="">Sélectionner une section</option>
+    </select>
+    <span asp-validation-for="SectionId" class="text-danger small"></span>
+</div>
+
+<div class="col-md-2">
+    <label asp-for="Level" class="form-label fw-semibold">Niveau ASVS</label>
+    <select asp-for="Level" class="form-select">
+        <option value="1">Niveau 1</option>
+        <option value="2">Niveau 2</option>
+        <option value="3">Niveau 3</option>
+    </select>
+    <span asp-validation-for="Level" class="text-danger small"></span>
+</div>
+
+<div class="col-md-2">
+    <label asp-for="Cwe" class="form-label fw-semibold">CWE</label>
+    <input asp-for="Cwe" class="form-control" placeholder="287" />
+    <span asp-validation-for="Cwe" class="text-danger small"></span>
+</div>
+
+<div class="col-12">
+    <label asp-for="Description" class="form-label fw-semibold">Description</label>
+    <textarea asp-for="Description" class="form-control" rows="5" placeholder="Décrire l'exigence de vérification"></textarea>
+    <span asp-validation-for="Description" class="text-danger small"></span>
+</div>
